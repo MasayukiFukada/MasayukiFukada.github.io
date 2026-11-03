@@ -77,18 +77,22 @@ const DEFAULT_SERVER_URL = "http://expenditure.local:3000";
 const STORAGE_KEY_SERVER_URL = "expenditure_server_url";
 
 
+let currentFilterCategory = "all";
+const categoryFilterBar = document.getElementById("category-filter-bar");
+const filterTabs = document.querySelectorAll(".filter-tab");
+
 function getCategoryIcon(category) {
   switch (category) {
     case 0:
       return "payments";
     case 1:
-      return "numbers";
+      return "task_alt";
     case 2:
-      return "phone";
+      return "shopping_cart";
     case 3:
-      return "category";
+      return "edit_note";
     default:
-      return "category";
+      return "edit_note";
   }
 }
 
@@ -112,35 +116,83 @@ function updateBodyInputMode(category) {
     case 0:
       memoBodyTextarea.setAttribute("inputmode", "decimal");
       break;
-    case 1:
-      memoBodyTextarea.setAttribute("inputmode", "numeric");
-      break;
-    case 2:
-      memoBodyTextarea.setAttribute("inputmode", "tel");
-      break;
-    case 3:
-      memoBodyTextarea.removeAttribute("inputmode");
-      break;
     default:
       memoBodyTextarea.removeAttribute("inputmode");
   }
 }
 
+function updateFilterBadges(allMemos) {
+  const counts = { all: 0, 0: 0, 1: 0, 2: 0, 3: 0 };
+  allMemos.forEach((memo) => {
+    // 未チェック（未消化）のアイテムをカウント
+    if (!selectedMemoIds.has(memo.id)) {
+      counts.all++;
+      const cat = Number(memo.category ?? 0);
+      if (counts[cat] !== undefined) {
+        counts[cat]++;
+      }
+    }
+  });
+
+  filterTabs.forEach((tab) => {
+    const cat = tab.dataset.category;
+    const badge = tab.querySelector(".tab-badge");
+    const count = counts[cat] ?? 0;
+    if (count > 0) {
+      tab.classList.add("has-items");
+      if (badge) {
+        badge.textContent = count;
+        badge.classList.add("visible");
+      }
+    } else {
+      tab.classList.remove("has-items");
+      if (badge) {
+        badge.textContent = "";
+        badge.classList.remove("visible");
+      }
+    }
+  });
+}
+
 async function renderMemoList() {
-  console.log(await getMemos()); // for debug
-  const memos = await getMemos(); // Fetch memos from IndexedDB
-  memos.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)); // 日付の降順にソート
+  const allMemos = await getMemos(); // Fetch memos from IndexedDB
+  allMemos.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)); // 日付の降順にソート
+
+  updateFilterBadges(allMemos);
+
   memoListElement.innerHTML = "";
-  if (memos.length === 0) {
+
+  if (allMemos.length === 0) {
     memoListElement.innerHTML =
-      "<p>まだメモあらへんわ。新しいメモ作ってみぃひん？</p>";
+      '<p class="empty-memo-msg">まだメモあらへんわ。新しいメモ作ってみぃひん？</p>';
     actionButton.innerHTML = '<span class="material-icons">add</span>';
     deleteMode = false;
     actionButton.classList.remove("delete-mode");
     return;
   }
 
-  memos.forEach((memo) => {
+  const displayedMemos =
+    currentFilterCategory === "all"
+      ? allMemos
+      : allMemos.filter(
+          (memo) =>
+            Number(memo.category ?? 0) === parseInt(currentFilterCategory, 10),
+        );
+
+  if (displayedMemos.length === 0) {
+    const categoryNames = {
+      0: "支出",
+      1: "ToDo",
+      2: "買い物",
+      3: "メモ",
+    };
+    const catName = categoryNames[currentFilterCategory] || "該当";
+    memoListElement.innerHTML = `<p class="empty-memo-msg">${catName}のメモはありまへん。</p>`;
+    updateActionButton();
+    return;
+  }
+
+  displayedMemos.forEach((memo) => {
     const listItem = document.createElement("li");
     listItem.classList.add("memo-item");
     const categoryIndex = Number.isInteger(memo.category)
@@ -266,6 +318,7 @@ async function renderMemoList() {
           listItem.classList.remove("selected-for-delete");
         }
         updateActionButton();
+        getMemos().then(updateFilterBadges);
       });
     });
 
@@ -1007,6 +1060,16 @@ window.addEventListener(
   },
   { passive: true },
 );
+
+// フィルタータブのイベント登録
+filterTabs.forEach((tab) => {
+  tab.addEventListener("click", () => {
+    filterTabs.forEach((t) => t.classList.remove("active"));
+    tab.classList.add("active");
+    currentFilterCategory = tab.dataset.category;
+    renderMemoList();
+  });
+});
 
 // Initial render
 renderMemoList();

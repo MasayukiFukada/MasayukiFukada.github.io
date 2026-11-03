@@ -12,6 +12,8 @@
     --danger-color: #f44336;
 
     /* Category colors */
+    --cat-all-bg: #eceff1;
+    --cat-all-accent: #455a64;
     --cat-0-bg: #e8f5e9;
     --cat-0-accent: #2e7d32;
     --cat-1-bg: #e3f2fd;
@@ -118,6 +120,163 @@ header h1 {
 
 .header-button:hover {
     background-color: rgba(0, 0, 0, 0.05);
+}
+
+/* Category Filter Bar */
+.category-filter-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: var(--surface-color);
+    padding: 6px 10px;
+    gap: 6px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    position: sticky;
+    top: 48px;
+    z-index: 95;
+    max-width: 640px;
+    margin: 0 auto;
+    box-sizing: border-box;
+}
+
+.filter-tab {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 6px 2px;
+    border: 1px solid var(--divider-color);
+    border-radius: 20px;
+    background-color: var(--surface-color);
+    cursor: pointer;
+    color: var(--text-secondary-color);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    min-width: 0;
+    outline: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.filter-tab .tab-icon {
+    font-size: 20px;
+    transition: transform 0.15s ease;
+}
+
+.filter-tab:active .tab-icon {
+    transform: scale(0.9);
+}
+
+/* 0件（アイテムなし）のデフォルト状態：控えめ表示 */
+.filter-tab:not(.has-items):not(.active) {
+    opacity: 0.55;
+    border-style: dashed;
+    background-color: transparent;
+}
+
+/* 1件以上アイテムがある時：各カテゴリの存在感をほんのり発色 */
+.filter-tab.has-items:not(.active) {
+    opacity: 1;
+    border-style: solid;
+    font-weight: 500;
+}
+
+.filter-tab[data-category="all"].has-items:not(.active) {
+    border-color: var(--cat-all-accent);
+    color: var(--cat-all-accent);
+    background-color: var(--cat-all-bg);
+}
+
+.filter-tab.cat-0.has-items:not(.active) {
+    border-color: var(--cat-0-accent);
+    color: var(--cat-0-accent);
+    background-color: var(--cat-0-bg);
+}
+
+.filter-tab.cat-1.has-items:not(.active) {
+    border-color: var(--cat-1-accent);
+    color: var(--cat-1-accent);
+    background-color: var(--cat-1-bg);
+}
+
+.filter-tab.cat-2.has-items:not(.active) {
+    border-color: var(--cat-2-accent);
+    color: var(--cat-2-accent);
+    background-color: var(--cat-2-bg);
+}
+
+.filter-tab.cat-3.has-items:not(.active) {
+    border-color: var(--cat-3-accent);
+    color: var(--cat-3-accent);
+    background-color: var(--cat-3-bg);
+}
+
+/* 数字バッジ */
+.tab-badge {
+    display: none;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 2px 5px;
+    border-radius: 10px;
+    margin-left: 4px;
+}
+
+.tab-badge.visible {
+    display: inline-block;
+}
+
+.filter-tab.has-items:not(.active) .tab-badge {
+    background-color: rgba(0, 0, 0, 0.08);
+}
+
+/* アクティブ（選択中）のスタイル */
+.filter-tab.active {
+    opacity: 1;
+    border-style: solid;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+}
+
+.filter-tab[data-category="all"].active {
+    background-color: var(--cat-all-accent);
+    border-color: var(--cat-all-accent);
+    color: #ffffff;
+}
+
+.filter-tab.cat-0.active {
+    background-color: var(--cat-0-accent);
+    border-color: var(--cat-0-accent);
+    color: #ffffff;
+}
+
+.filter-tab.cat-1.active {
+    background-color: var(--cat-1-accent);
+    border-color: var(--cat-1-accent);
+    color: #ffffff;
+}
+
+.filter-tab.cat-2.active {
+    background-color: var(--cat-2-accent);
+    border-color: var(--cat-2-accent);
+    color: #ffffff;
+}
+
+.filter-tab.cat-3.active {
+    background-color: var(--cat-3-accent);
+    border-color: var(--cat-3-accent);
+    color: #ffffff;
+}
+
+.filter-tab.active .tab-badge {
+    background-color: rgba(255, 255, 255, 0.3);
+    color: #ffffff;
+}
+
+.empty-memo-msg {
+    text-align: center;
+    color: var(--text-secondary-color);
+    padding: 3rem 1rem;
+    font-size: 0.95rem;
 }
 
 main {
@@ -583,7 +742,7 @@ main {
     transform: scale(0.95);
 }
 
-/* Category 0: 金額 (payments) */
+/* Category 0: 支出 (payments) */
 .memo-item.category-0 .memo-item-body {
     background-color: var(--cat-0-bg);
     border-left-color: var(--cat-0-accent);
@@ -616,7 +775,7 @@ main {
     border-color: var(--cat-0-accent);
 }
 
-/* Category 1: 数値 (numbers) */
+/* Category 1: ToDo (task_alt) */
 .memo-item.category-1 .memo-item-body {
     background-color: var(--cat-1-bg);
     border-left-color: var(--cat-1-accent);
@@ -649,7 +808,7 @@ main {
     border-color: var(--cat-1-accent);
 }
 
-/* Category 2: 電話 (phone) */
+/* Category 2: 買い物 (shopping_cart) */
 .memo-item.category-2 .memo-item-body {
     background-color: var(--cat-2-bg);
     border-left-color: var(--cat-2-accent);
@@ -682,7 +841,7 @@ main {
     border-color: var(--cat-2-accent);
 }
 
-/* Category 3: その他 (category) */
+/* Category 3: メモ (edit_note) */
 .memo-item.category-3 .memo-item-body {
     background-color: var(--cat-3-bg);
     border-left-color: var(--cat-3-accent);

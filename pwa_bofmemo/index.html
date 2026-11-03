@@ -3,7 +3,7 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Back of Flyer Memo</title>
-        <link rel="stylesheet" href="./style.css?v=20261025175900" />
+        <link rel="stylesheet" href="./style.css?v=20261103220150" />
         <link rel="manifest" href="./manifest.json" />
         <link
             href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"
@@ -46,6 +46,29 @@
             </div>
         </header>
 
+        <nav id="category-filter-bar" class="category-filter-bar" aria-label="カテゴリ絞り込み">
+            <button type="button" class="filter-tab active" data-category="all" title="すべて">
+                <span class="material-icons tab-icon">view_list</span>
+                <span class="tab-badge" id="badge-all"></span>
+            </button>
+            <button type="button" class="filter-tab cat-0" data-category="0" title="支出">
+                <span class="material-icons tab-icon">payments</span>
+                <span class="tab-badge" id="badge-0"></span>
+            </button>
+            <button type="button" class="filter-tab cat-1" data-category="1" title="ToDo">
+                <span class="material-icons tab-icon">task_alt</span>
+                <span class="tab-badge" id="badge-1"></span>
+            </button>
+            <button type="button" class="filter-tab cat-2" data-category="2" title="買い物">
+                <span class="material-icons tab-icon">shopping_cart</span>
+                <span class="tab-badge" id="badge-2"></span>
+            </button>
+            <button type="button" class="filter-tab cat-3" data-category="3" title="メモ">
+                <span class="material-icons tab-icon">edit_note</span>
+                <span class="tab-badge" id="badge-3"></span>
+            </button>
+        </nav>
+
         <main>
             <ul id="memo-list"></ul>
         </main>
@@ -69,7 +92,7 @@
                             value="0"
                             checked
                         />
-                        <label for="category-0" class="category-label"
+                        <label for="category-0" class="category-label" title="支出"
                             ><span class="material-icons">payments</span></label
                         >
 
@@ -79,8 +102,8 @@
                             name="memo-category"
                             value="1"
                         />
-                        <label for="category-1" class="category-label"
-                            ><span class="material-icons">numbers</span></label
+                        <label for="category-1" class="category-label" title="ToDo"
+                            ><span class="material-icons">task_alt</span></label
                         >
 
                         <input
@@ -89,8 +112,8 @@
                             name="memo-category"
                             value="2"
                         />
-                        <label for="category-2" class="category-label"
-                            ><span class="material-icons">phone</span></label
+                        <label for="category-2" class="category-label" title="買い物"
+                            ><span class="material-icons">shopping_cart</span></label
                         >
 
                         <input
@@ -99,8 +122,8 @@
                             name="memo-category"
                             value="3"
                         />
-                        <label for="category-3" class="category-label"
-                            ><span class="material-icons">category</span></label
+                        <label for="category-3" class="category-label" title="メモ"
+                            ><span class="material-icons">edit_note</span></label
                         >
                     </div>
 
@@ -166,7 +189,7 @@
 
         <div id="toast" class="toast"></div>
 
-        <script src="./db.js?v=20261002224800" defer></script>
-        <script src="./app.js?v=20261002224800" defer></script>
+        <script src="./db.js?v=20261103220150" defer></script>
+        <script src="./app.js?v=20261103220150" defer></script>
     </body>
 </html>
