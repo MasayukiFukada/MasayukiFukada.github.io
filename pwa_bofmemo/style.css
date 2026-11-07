@@ -466,6 +466,10 @@ main {
                 box-shadow 0.2s ease;
 }
 
+.memo-item.category-gap {
+    margin-top: 14px;
+}
+
 .memo-item.deleting {
     max-height: 0 !important;
     opacity: 0 !important;

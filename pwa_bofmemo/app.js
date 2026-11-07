@@ -11,7 +11,7 @@ if ("serviceWorker" in navigator) {
               if (installingWorker.state === "installed") {
                 if (navigator.serviceWorker.controller) {
                   // New content is available, show a notification to the user.
-                  if (confirm("新しいバージョンがあります。更新しまっか？")) {
+                  if (confirm("新しいバージョンがあります。更新しますか？")) {
                     window.location.reload();
                   }
                 }
@@ -164,7 +164,7 @@ async function renderMemoList() {
 
   if (allMemos.length === 0) {
     memoListElement.innerHTML =
-      '<p class="empty-memo-msg">まだメモあらへんわ。新しいメモ作ってみぃひん？</p>';
+      '<p class="empty-memo-msg">メモがありません。新しいメモを作成してみましょう。</p>';
     actionButton.innerHTML = '<span class="material-icons">add</span>';
     deleteMode = false;
     actionButton.classList.remove("delete-mode");
@@ -173,7 +173,18 @@ async function renderMemoList() {
 
   const displayedMemos =
     currentFilterCategory === "all"
-      ? allMemos
+      ? allMemos.slice().sort((a, b) => {
+          const catA = Number.isInteger(a.category)
+            ? a.category
+            : parseInt(a.category, 10) || 0;
+          const catB = Number.isInteger(b.category)
+            ? b.category
+            : parseInt(b.category, 10) || 0;
+          if (catA !== catB) {
+            return catA - catB;
+          }
+          return new Date(b.timestamp) - new Date(a.timestamp);
+        })
       : allMemos.filter(
           (memo) =>
             Number(memo.category ?? 0) === parseInt(currentFilterCategory, 10),
@@ -187,11 +198,12 @@ async function renderMemoList() {
       3: "メモ",
     };
     const catName = categoryNames[currentFilterCategory] || "該当";
-    memoListElement.innerHTML = `<p class="empty-memo-msg">${catName}のメモはありまへん。</p>`;
+    memoListElement.innerHTML = `<p class="empty-memo-msg">${catName}のメモはありません。</p>`;
     updateActionButton();
     return;
   }
 
+  let lastCategory = null;
   displayedMemos.forEach((memo) => {
     const listItem = document.createElement("li");
     listItem.classList.add("memo-item");
@@ -199,6 +211,16 @@ async function renderMemoList() {
       ? memo.category
       : parseInt(memo.category, 10) || 0;
     listItem.classList.add(`category-${categoryIndex}`);
+
+    if (
+      currentFilterCategory === "all" &&
+      lastCategory !== null &&
+      lastCategory !== categoryIndex
+    ) {
+      listItem.classList.add("category-gap");
+    }
+    lastCategory = categoryIndex;
+
     if (selectedMemoIds.has(memo.id)) {
       listItem.classList.add("selected-for-delete");
     }
@@ -557,7 +579,7 @@ async function requestLocation() {
 
 actionButton.addEventListener("click", async () => {
   if (deleteMode) {
-    if (confirm(`ほんまに ${selectedMemoIds.size} 件のメモを削除するんか？`)) {
+    if (confirm(`選択した ${selectedMemoIds.size} 件のメモを削除しますか？`)) {
       for (const id of selectedMemoIds) {
         await deleteMemo(id);
         expandedAdjustMemoIds.delete(id);
@@ -641,7 +663,7 @@ exportButton.addEventListener("click", async () => {
     (memo) => Number(memo.category ?? 0) === 0
   );
   if (memos.length === 0) {
-    alert("エクスポート対象（金額）のメモがありまへん。");
+    alert("エクスポート対象（金額）のメモがありません。");
     return;
   }
 
