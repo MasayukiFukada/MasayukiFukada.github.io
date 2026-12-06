@@ -1,5 +1,5 @@
-// Build: 2026-11-07 16:28:00
-const CACHE_NAME = "back-of-flyer-memo-pwa-cache-20261107162800";
+// Build: 2026-12-06 16:23:34
+const CACHE_NAME = "back-of-flyer-memo-pwa-cache-20261206162334";
 
 const urlsToCache = [
 

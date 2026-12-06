@@ -42,6 +42,11 @@ const qrReaderContainer = document.getElementById("qr-reader-container");
 const qrVideo = document.getElementById("qr-video");
 const stopQrBtn = document.getElementById("stop-qr-btn");
 const toastElement = document.getElementById("toast");
+const connectionDiagnostic = document.getElementById("connection-diagnostic");
+const connectionDiagnosticTitle = document.getElementById("connection-diagnostic-title");
+const connectionDiagnosticReason = document.getElementById("connection-diagnostic-reason");
+const connectionDiagnosticHints = document.getElementById("connection-diagnostic-hints");
+const openHealthUrlLink = document.getElementById("open-health-url-link");
 
 
 const memoPopup = document.getElementById("memo-popup");
@@ -710,13 +715,171 @@ function getServerUrl() {
   return localStorage.getItem(STORAGE_KEY_SERVER_URL) || DEFAULT_SERVER_URL;
 }
 
-function setServerUrl(url) {
+function normalizeServerUrl(url) {
   let cleanUrl = url.trim().replace(/\/+$/, "");
   if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
     cleanUrl = `http://${cleanUrl}`;
   }
+  return cleanUrl;
+}
+
+function getSafeHttpUrl(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.href;
+    }
+  } catch (e) {
+    // 不正なURLは無視する
+  }
+  return null;
+}
+
+function setServerUrl(url) {
+  const cleanUrl = normalizeServerUrl(url);
   localStorage.setItem(STORAGE_KEY_SERVER_URL, cleanUrl);
   return cleanUrl;
+}
+
+function hideConnectionDiagnostic() {
+  if (connectionDiagnostic) {
+    connectionDiagnostic.classList.add("hidden");
+  }
+  if (openHealthUrlLink) {
+    openHealthUrlLink.href = "#";
+  }
+}
+
+function buildDiagnosticDetails({ endpoint, reason, isTimeout, isHttps, httpStatus }) {
+  if (httpStatus !== null) {
+    return {
+      title: `サーバーからエラー応答がありました (HTTP ${httpStatus})`,
+      reasonText: `接続先: ${endpoint}`,
+      hints: [
+        {
+          text: "ExpenditureBook 本体やリバースプロキシ（Zoraxy 等）が正常に稼働しているか確認してください",
+          emphasis: true,
+        },
+        {
+          text: "接続先 URL や転送先ポート設定に誤りがないか確認してください",
+          emphasis: false,
+        },
+        {
+          text: "下のボタンからブラウザで直接開き、応答内容を確認してください",
+          emphasis: false,
+        },
+      ],
+    };
+  }
+
+  if (isTimeout) {
+    return {
+      title: "接続がタイムアウトしました",
+      reasonText: `詳細: ${reason}`,
+      hints: [
+        {
+          text: "サーバーマシンが起動しているか、Tailscale / LAN に接続できているか確認してください",
+          emphasis: true,
+        },
+        {
+          text: "接続先 URL（ホスト名・ポート番号）が正しいか確認してください",
+          emphasis: false,
+        },
+        {
+          text: "ファイアウォールやリバースプロキシが通信をブロックしていないか確認してください",
+          emphasis: false,
+        },
+      ],
+    };
+  }
+
+  if (isHttps) {
+    return {
+      title: "サーバーに接続できませんでした",
+      reasonText: `詳細: ${reason}`,
+      hints: [
+        {
+          text: "HTTPS 証明書の期限切れや更新失敗（リバースプロキシ等）が起きていないか確認してください",
+          emphasis: true,
+        },
+        {
+          text: "下のボタンからブラウザで直接開き、セキュリティ警告が出ないか確認してください",
+          emphasis: false,
+        },
+        {
+          text: "サーバーの起動状態・Tailscale 接続・URL に誤りがないか確認してください",
+          emphasis: false,
+        },
+      ],
+    };
+  }
+
+  return {
+    title: "サーバーに接続できませんでした",
+    reasonText: `詳細: ${reason}`,
+    hints: [
+      {
+        text: "HTTPS ページから HTTP 接続先への通信がブラウザにブロックされていないか確認してください",
+        emphasis: true,
+      },
+      {
+        text: "サーバーの起動状態・Tailscale 接続・URL に誤りがないか確認してください",
+        emphasis: false,
+      },
+      {
+        text: "下のボタンからブラウザで直接開き、エラー内容を確認してください",
+        emphasis: false,
+      },
+    ],
+  };
+}
+
+function showConnectionDiagnostic({
+  endpoint,
+  reason,
+  isTimeout = false,
+  isHttps = false,
+  httpStatus = null,
+}) {
+  if (!connectionDiagnostic) return;
+
+  const { title, reasonText, hints } = buildDiagnosticDetails({
+    endpoint,
+    reason,
+    isTimeout,
+    isHttps,
+    httpStatus,
+  });
+
+  if (connectionDiagnosticTitle) {
+    connectionDiagnosticTitle.textContent = title;
+  }
+  if (connectionDiagnosticReason) {
+    connectionDiagnosticReason.textContent = reasonText;
+  }
+  if (connectionDiagnosticHints) {
+    const items = hints.map((hint) => {
+      const li = document.createElement("li");
+      li.textContent = hint.text;
+      if (hint.emphasis) {
+        li.className = "hint-emphasis";
+      }
+      return li;
+    });
+    connectionDiagnosticHints.replaceChildren(...items);
+  }
+  if (openHealthUrlLink) {
+    const safeUrl = getSafeHttpUrl(endpoint);
+    if (safeUrl) {
+      openHealthUrlLink.href = safeUrl;
+      openHealthUrlLink.classList.remove("hidden");
+    } else {
+      openHealthUrlLink.href = "#";
+      openHealthUrlLink.classList.add("hidden");
+    }
+  }
+
+  connectionDiagnostic.classList.remove("hidden");
 }
 
 // --- Connection & Health Check Management ---
@@ -878,7 +1041,10 @@ async function executeSendExpenditures() {
     const errMsg = error.name === 'AbortError' 
       ? 'タイムアウト (8秒): サーバーに繋がりません' 
       : `${error.message || error}`;
-    showToast(`送信失敗: ${errMsg}`, "error", 6000);
+    const hintSuffix = error.name !== 'AbortError' && serverUrl.startsWith("https://")
+      ? "（設定の接続テストで証明書期限等を確認してください）"
+      : "";
+    showToast(`送信失敗: ${errMsg}${hintSuffix}`, "error", 6000);
     updateConnectionStatus("offline");
   } finally {
     isSending = false;
@@ -934,19 +1100,24 @@ setTimeout(() => {
 // Settings Dialog
 settingsButton.addEventListener("click", () => {
   serverUrlInput.value = getServerUrl();
+  hideConnectionDiagnostic();
   settingsPopup.classList.add("visible");
 });
 
 cancelSettingsButton.addEventListener("click", () => {
   stopQrScanning();
+  hideConnectionDiagnostic();
   settingsPopup.classList.remove("visible");
 });
+
+serverUrlInput.addEventListener("input", hideConnectionDiagnostic);
 
 settingsForm.addEventListener("submit", (e) => {
   e.preventDefault();
   const url = serverUrlInput.value;
   const savedUrl = setServerUrl(url);
   stopQrScanning();
+  hideConnectionDiagnostic();
   settingsPopup.classList.remove("visible");
   showToast(`接続先を保存しました: ${savedUrl}`, "success");
   // 保存後に新しい接続先で即ヘルスチェック
@@ -960,6 +1131,7 @@ pasteUrlBtn.addEventListener("click", async () => {
     const text = await navigator.clipboard.readText();
     if (text) {
       serverUrlInput.value = text.trim();
+      hideConnectionDiagnostic();
       showToast("URLを貼り付けました", "info");
     }
   } catch (err) {
@@ -969,11 +1141,10 @@ pasteUrlBtn.addEventListener("click", async () => {
 });
 
 testConnectionBtn.addEventListener("click", async () => {
+  hideConnectionDiagnostic();
   const inputUrl = serverUrlInput.value.trim() || getServerUrl();
-  let cleanUrl = inputUrl.replace(/\/+$/, "");
-  if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
-    cleanUrl = `http://${cleanUrl}`;
-  }
+  const cleanUrl = normalizeServerUrl(inputUrl);
+  const isHttps = cleanUrl.startsWith("https://");
   const testEndpoint = `${cleanUrl}/api/health`;
 
   showToast(`接続テスト中: ${testEndpoint}`, "info", 3000);
@@ -995,13 +1166,26 @@ testConnectionBtn.addEventListener("click", async () => {
       showToast("✅ 接続成功！サーバーと通信できました", "success", 4000);
     } else {
       showToast(`⚠️ 応答あり (HTTP ${res.status})`, "info", 4000);
+      showConnectionDiagnostic({
+        endpoint: testEndpoint,
+        reason: `HTTP ${res.status}`,
+        isHttps,
+        httpStatus: res.status,
+      });
     }
   } catch (err) {
     console.error("Test connection failed:", err);
     updateConnectionStatus("offline");
     scheduleHealthCheck();
-    const reason = err.name === 'AbortError' ? 'タイムアウト' : (err.message || '通信エラー');
-    showToast(`❌ 接続失敗 (${reason})。マシン起動状態やTailscale、URLを確認してください`, "error", 6000);
+    const isTimeout = err.name === "AbortError";
+    const reason = isTimeout ? "タイムアウト" : (err.message || "通信エラー");
+    showConnectionDiagnostic({
+      endpoint: testEndpoint,
+      reason,
+      isTimeout,
+      isHttps,
+    });
+    showToast(`❌ 接続失敗 (${reason})。下の診断ヒントを確認してください`, "error", 6000);
   }
 });
 
@@ -1032,6 +1216,7 @@ scanQrBtn.addEventListener("click", async () => {
           if (barcodes.length > 0) {
             const detectedValue = barcodes[0].rawValue;
             serverUrlInput.value = detectedValue;
+            hideConnectionDiagnostic();
             showToast("QRコードを認識しました！", "success");
             stopQrScanning();
           }

@@ -957,6 +957,12 @@ main {
 }
 
 /* Settings popup */
+#settings-popup .popup-content {
+    max-height: 90vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
 .settings-desc {
     font-size: 0.85em;
     color: var(--text-secondary-color);
@@ -1026,6 +1032,88 @@ main {
 }
 
 .qr-reader-container.hidden {
+    display: none;
+}
+
+/* Connection diagnostic panel */
+.connection-diagnostic {
+    background-color: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    padding: 12px;
+    margin: 12px 0;
+    color: #7f1d1d;
+}
+
+.connection-diagnostic.hidden {
+    display: none;
+}
+
+.connection-diagnostic-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    font-size: 0.9em;
+    color: #991b1b;
+    margin-bottom: 6px;
+}
+
+.connection-diagnostic-header .material-icons {
+    font-size: 1.25em;
+    flex-shrink: 0;
+}
+
+.connection-diagnostic-reason {
+    margin: 0 0 8px 0;
+    font-size: 0.8em;
+    color: #991b1b;
+    word-break: break-all;
+}
+
+.connection-diagnostic-hints {
+    margin: 0 0 10px 0;
+    padding-left: 18px;
+    font-size: 0.82em;
+    line-height: 1.45;
+    color: #7f1d1d;
+}
+
+.connection-diagnostic-hints li {
+    margin-bottom: 4px;
+}
+
+.connection-diagnostic-hints li.hint-emphasis {
+    font-weight: 600;
+}
+
+.diagnostic-open-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+    text-decoration: none;
+    font-size: 0.85em;
+    font-weight: 500;
+    transition: background-color 0.2s;
+}
+
+.diagnostic-open-link:hover {
+    background-color: #fee2e2;
+}
+
+.diagnostic-open-link .material-icons {
+    font-size: 1.1em;
+}
+
+.diagnostic-open-link.hidden {
     display: none;
 }
 
