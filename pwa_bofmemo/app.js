@@ -86,6 +86,136 @@ let currentFilterCategory = "all";
 const categoryFilterBar = document.getElementById("category-filter-bar");
 const filterTabs = document.querySelectorAll(".filter-tab");
 
+const CATEGORY_EXPENDITURE = 0;
+const NUMBER_TOKEN_PATTERN = "(?<![\\d,.])(\\d{1,3}(?:,\\d{3})+|\\d+)(?!\\d|,\\d)";
+
+function normalizeCategory(category) {
+  if (Number.isInteger(category)) {
+    return category;
+  }
+  const parsed = parseInt(category, 10);
+  return Number.isNaN(parsed) ? CATEGORY_EXPENDITURE : parsed;
+}
+
+function isExpenditureCategory(category) {
+  return normalizeCategory(category) === CATEGORY_EXPENDITURE;
+}
+
+function normalizeAmountSearchText(text) {
+  return text
+    .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/，/g, ",")
+    .replace(/：/g, ":")
+    .replace(/／/g, "/")
+    .replace(/－/g, "-")
+    .replace(/．/g, ".");
+}
+
+function parseMatchedAmount(rawNumberText) {
+  const digits = rawNumberText.replace(/,/g, "");
+  const value = parseInt(digits, 10);
+  return Number.isNaN(value) ? null : value;
+}
+
+function maskNonAmountPatterns(text) {
+  const nonAmountPatterns = [
+    /https?:\/\/\S+/g,
+    /(?<![\d,])\d+(?:[\/\-]\d+)+(?![\d,])/g,
+    /\d{4}年(?:\d{1,2}月)?(?:\d{1,2}日)?/g,
+    /\d{1,2}月(?:\d{1,2}日)?/g,
+    /\d{1,2}:\d{2}(?::\d{2})?/g,
+    /\d{1,2}時(?:\d{1,2}分)?/g,
+    /(?<![\d,])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)+(?![\d,])/g,
+    /(?<![\d,])(?:\d{1,3}(?:,\d{3})+|\d+)\s*(?:個|本|枚|人|回|件|点|箱|袋|缶|杯|皿|食|泊|日|週|週間|ヶ月|か月|カ月|ヵ月|年|時間|分|秒|%|％|番|号|階|丁目|つ|台|足|着|冊|切れ|玉|パック|セット)/g,
+    /(?<![\d,])(?:\d{1,3}(?:,\d{3})+|\d+)\s*(?:kcal|cal|kg|mg|ml|mL|km|cm|mm|GB|MB|KB|TB|cc|Hz|g|L|l|m|F|W|V|A)(?![A-Za-z\d])/g,
+    /(?<![\d,])(?:[A-Za-z]+(?:\d+[A-Za-z]*)+|(?:\d{1,3}(?:,\d{3})+|\d+)(?:[A-Za-z]+\d*)+)/g,
+  ];
+  let masked = text;
+  for (const pattern of nonAmountPatterns) {
+    masked = masked.replace(pattern, (m) => " ".repeat(m.length));
+  }
+  return masked;
+}
+
+function findAmountMatch(body, category) {
+  if (!isExpenditureCategory(category) || typeof body !== "string") {
+    return null;
+  }
+  const normalized = normalizeAmountSearchText(body);
+  if (!normalized.trim()) {
+    return null;
+  }
+
+  // 1. 本文全体が数値のみ（メインユースケース）
+  const wholeRegex = new RegExp(`^\\s*${NUMBER_TOKEN_PATTERN}\\s*$`);
+  const wholeMatch = normalized.match(wholeRegex);
+  if (wholeMatch) {
+    const raw = wholeMatch[1];
+    const start = normalized.indexOf(raw);
+    const amount = parseMatchedAmount(raw);
+    if (amount !== null) {
+      return { amount, start, end: start + raw.length, raw: body.slice(start, start + raw.length) };
+    }
+  }
+
+  // 2. 明示的な金額表記（¥ / ￥ / \ / 円）
+  const explicitRegex = new RegExp(
+    `(?:[¥￥\\\\]\\s*${NUMBER_TOKEN_PATTERN}|${NUMBER_TOKEN_PATTERN}\\s*円)`,
+  );
+  const explicitMatch = normalized.match(explicitRegex);
+  if (explicitMatch) {
+    const raw = explicitMatch[1] ?? explicitMatch[2];
+    const start = explicitMatch.index + explicitMatch[0].indexOf(raw);
+    const amount = parseMatchedAmount(raw);
+    if (amount !== null) {
+      return { amount, start, end: start + raw.length, raw: body.slice(start, start + raw.length) };
+    }
+  }
+
+  // 3. 独立した行が数値のみ
+  const lineRegex = new RegExp(`(?:^|\\r?\\n)[ \\t]*${NUMBER_TOKEN_PATTERN}[ \\t]*(?=\\r?\\n|$)`);
+  const lineMatch = normalized.match(lineRegex);
+  if (lineMatch) {
+    const raw = lineMatch[1];
+    const start = lineMatch.index + lineMatch[0].indexOf(raw);
+    const amount = parseMatchedAmount(raw);
+    if (amount !== null) {
+      return { amount, start, end: start + raw.length, raw: body.slice(start, start + raw.length) };
+    }
+  }
+
+  // 4. フォールバック: 日付・時刻・URL・小数・数量・英字隣接を除外した最初の単独数値
+  const masked = maskNonAmountPatterns(normalized);
+  const fallbackRegex = new RegExp(NUMBER_TOKEN_PATTERN);
+  const fallbackMatch = masked.match(fallbackRegex);
+  if (fallbackMatch) {
+    const raw = fallbackMatch[1];
+    const start = fallbackMatch.index;
+    const amount = parseMatchedAmount(raw);
+    if (amount !== null) {
+      return { amount, start, end: start + raw.length, raw: body.slice(start, start + raw.length) };
+    }
+  }
+
+  return null;
+}
+
+function extractMemoAmount(body, category) {
+  const match = findAmountMatch(body, category);
+  return match ? match.amount : null;
+}
+
+function adjustMemoBodyAmount(body, category, delta) {
+  const match = findAmountMatch(body, category);
+  if (!match) {
+    return body;
+  }
+  const nextAmount = Math.max(0, match.amount + delta);
+  const hasComma = match.raw.includes(",") || match.raw.includes("，");
+  const formatted = hasComma ? nextAmount.toLocaleString("en-US") : String(nextAmount);
+  return body.slice(0, match.start) + formatted + body.slice(match.end);
+}
+
 function getCategoryIcon(category) {
   switch (category) {
     case 0:
@@ -212,9 +342,7 @@ async function renderMemoList() {
   displayedMemos.forEach((memo) => {
     const listItem = document.createElement("li");
     listItem.classList.add("memo-item");
-    const categoryIndex = Number.isInteger(memo.category)
-      ? memo.category
-      : parseInt(memo.category, 10) || 0;
+    const categoryIndex = normalizeCategory(memo.category);
     listItem.classList.add(`category-${categoryIndex}`);
 
     if (
@@ -230,8 +358,7 @@ async function renderMemoList() {
       listItem.classList.add("selected-for-delete");
     }
 
-    const amountMatch = memo.body.match(/\d+/);
-    const firstAmount = amountMatch ? parseInt(amountMatch[0], 10) : null;
+    const firstAmount = extractMemoAmount(memo.body, categoryIndex);
     const isExpanded = expandedAdjustMemoIds.has(memo.id);
 
     listItem.innerHTML = `
@@ -246,7 +373,7 @@ async function renderMemoList() {
           <input type="checkbox" data-id="${memo.id}" ${selectedMemoIds.has(memo.id) ? "checked" : ""}>
           <div class="memo-item-content" data-id="${memo.id}">
             <div class="memo-item-header-row">
-              <span class="material-icons category-icon">${getCategoryIcon(memo.category)}</span>
+              <span class="material-icons category-icon">${getCategoryIcon(categoryIndex)}</span>
               <h3 class="memo-title">${memo.title}</h3>
               <div class="memo-item-header-right">
                 ${
@@ -356,12 +483,13 @@ async function renderMemoList() {
       const id = button.dataset.id;
       const delta = parseInt(button.dataset.delta, 10);
       const memo = await getMemoById(id);
-      if (memo) {
-        memo.body = memo.body.replace(/\d+/, (match) => {
-          return Math.max(0, parseInt(match, 10) + delta).toString();
-        });
-        await updateMemo(memo);
-        renderMemoList();
+      if (memo && isExpenditureCategory(memo.category)) {
+        const updatedBody = adjustMemoBodyAmount(memo.body, memo.category, delta);
+        if (updatedBody !== memo.body) {
+          memo.body = updatedBody;
+          await updateMemo(memo);
+          renderMemoList();
+        }
       }
     });
   });
@@ -640,6 +768,9 @@ memoForm.addEventListener("submit", async (event) => {
 
   if (currentEditingMemoId) {
     const existingMemo = await getMemoById(currentEditingMemoId);
+    if (!isExpenditureCategory(memoData.category)) {
+      expandedAdjustMemoIds.delete(currentEditingMemoId);
+    }
     await updateMemo({ ...existingMemo, ...memoData });
   } else {
     await addMemo({
@@ -665,7 +796,7 @@ memoCategoryRadioGroup.addEventListener("change", (event) => {
 exportButton.addEventListener("click", async () => {
   const allMemos = await getMemos();
   const memos = allMemos.filter(
-    (memo) => Number(memo.category ?? 0) === 0
+    (memo) => isExpenditureCategory(memo.category)
   );
   if (memos.length === 0) {
     alert("エクスポート対象（金額）のメモがありません。");
@@ -678,9 +809,8 @@ exportButton.addEventListener("click", async () => {
     const mm = String(date.getMonth() + 1).padStart(2, "0");
     const dd = String(date.getDate()).padStart(2, "0");
 
-    // 本文から数値を抽出（金額として扱う想定）
-    const amountMatch = memo.body.match(/\d+/);
-    const amount = amountMatch ? parseInt(amountMatch[0], 10) : 0;
+    // 本文から金額を抽出
+    const amount = extractMemoAmount(memo.body, memo.category) ?? 0;
 
     return {
       date: `${yyyy}-${mm}-${dd}`,
@@ -983,7 +1113,7 @@ async function executeSendExpenditures() {
 
   const allMemos = await getMemos();
   const memos = allMemos.filter(
-    (memo) => Number(memo.category ?? 0) === 0
+    (memo) => isExpenditureCategory(memo.category)
   );
   if (memos.length === 0) {
     showToast("送信対象（金額）のメモがありません。", "error");
@@ -998,9 +1128,8 @@ async function executeSendExpenditures() {
     const mm = String(date.getMonth() + 1).padStart(2, "0");
     const dd = String(date.getDate()).padStart(2, "0");
 
-    // 本文から数値を抽出（金額として扱う想定）
-    const amountMatch = memo.body.match(/\d+/);
-    const amount = amountMatch ? parseInt(amountMatch[0], 10) : 0;
+    // 本文から金額を抽出
+    const amount = extractMemoAmount(memo.body, memo.category) ?? 0;
 
     return {
       date: `${yyyy}-${mm}-${dd}`,
@@ -1058,7 +1187,7 @@ sendButton.addEventListener("click", async () => {
 
   const allMemos = await getMemos();
   const memos = allMemos.filter(
-    (memo) => Number(memo.category ?? 0) === 0
+    (memo) => isExpenditureCategory(memo.category)
   );
   if (memos.length === 0) {
     showToast("送信対象（金額）のメモがありません。", "error");
